@@ -1,3 +1,14 @@
+> **This is a fork, not upstream.** The `xbt-patches` branch is
+> [`bitcoindevkit/rust-esplora-client`](https://github.com/bitcoindevkit/rust-esplora-client) **v0.12.3**
+> with one change: it also reads block headers of the Bitcoin BLAKE2b chain (XBT), which are 164 bytes from the
+> activation height instead of 80 (`src/xbt.rs`, used by `get_header_by_hash` and `get_merkle_block`).
+> Every changed line is marked `// FORTIS XBT`. Behaviour for 80-byte Bitcoin headers is unchanged. It is not
+> proposed upstream; use [upstream](https://github.com/bitcoindevkit/rust-esplora-client) unless you need XBT.
+> Not endorsed by the Bitcoin Dev Kit project. Used with the
+> [`donaldevine/rust-lightning`](https://github.com/donaldevine/rust-lightning/tree/xbt-patches) and
+> [`donaldevine/ldk-node`](https://github.com/donaldevine/ldk-node/tree/xbt-patches) forks by the
+> [Fortis wallet](https://github.com/fortistechlabs/fortis).
+
 # rust-esplora-client
 
 Bitcoin Esplora API client library. Supports plaintext, TLS and Onion servers. Blocking or async.

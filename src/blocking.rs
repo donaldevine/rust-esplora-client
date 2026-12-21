@@ -134,6 +134,8 @@ impl BlockingClient {
         }
     }
 
+    // FORTIS XBT: unused since headers and merkle blocks parse through crate::xbt.
+    #[allow(dead_code)]
     fn get_opt_response_hex<T: Decodable>(&self, path: &str) -> Result<Option<T>, Error> {
         match self.get_with_retry(path) {
             Ok(resp) if is_status_not_found(resp.status_code) => Ok(None),
@@ -153,6 +155,8 @@ impl BlockingClient {
         }
     }
 
+    // FORTIS XBT: unused since headers and merkle blocks parse through crate::xbt.
+    #[allow(dead_code)]
     fn get_response_hex<T: Decodable>(&self, path: &str) -> Result<T, Error> {
         match self.get_with_retry(path) {
             Ok(resp) if !is_status_ok(resp.status_code) => {
@@ -254,7 +258,10 @@ impl BlockingClient {
 
     /// Get a [`BlockHeader`] given a particular [`BlockHash`].
     pub fn get_header_by_hash(&self, block_hash: &BlockHash) -> Result<BlockHeader, Error> {
-        self.get_response_hex(&format!("/block/{block_hash}/header"))
+        // FORTIS XBT: 80- or 164-byte header. The block's id is the hash asked for, not the
+        // returned Header's block_hash().
+        let hex = self.get_response_str(&format!("/block/{block_hash}/header"))?;
+        crate::xbt::header_from_bytes(&Vec::from_hex(&hex)?)
     }
 
     /// Get the [`BlockStatus`] given a particular [`BlockHash`].
@@ -276,7 +283,14 @@ impl BlockingClient {
     /// Get a [`MerkleBlock`] inclusion proof for a [`Transaction`] with the
     /// given [`Txid`].
     pub fn get_merkle_block(&self, txid: &Txid) -> Result<Option<MerkleBlock>, Error> {
-        self.get_opt_response_hex(&format!("/tx/{txid}/merkleblock-proof"))
+        let hex = match self.get_response_str(&format!("/tx/{txid}/merkleblock-proof")) {
+            Ok(h) => h,
+            Err(Error::HttpResponse { status: 404, .. }) => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        // FORTIS XBT: the proof's header may be 164 bytes. The block's id comes from the
+        // transaction's status, not the returned header.
+        Ok(Some(crate::xbt::merkle_block_from_bytes(&Vec::from_hex(&hex)?)?))
     }
 
     /// Get the spending status of an output given a [`Txid`] and the output

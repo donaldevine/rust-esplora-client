@@ -185,6 +185,8 @@ impl<S: Sleeper> AsyncClient<S> {
     ///
     /// This function will return an error either from the HTTP client, or the
     /// [`bitcoin::consensus::Decodable`] deserialization.
+    // FORTIS XBT: unused since headers and merkle blocks parse through crate::xbt.
+    #[allow(dead_code)]
     async fn get_response_hex<T: Decodable>(&self, path: &str) -> Result<T, Error> {
         let url = format!("{}{}", self.url, path);
         let response = self.get_with_retry(&url).await?;
@@ -206,6 +208,8 @@ impl<S: Sleeper> AsyncClient<S> {
     ///
     /// See [`AsyncEsploraClient::get_response_hex`] above for full
     /// documentation.
+    // FORTIS XBT: unused since headers and merkle blocks parse through crate::xbt.
+    #[allow(dead_code)]
     async fn get_opt_response_hex<T: Decodable>(&self, path: &str) -> Result<Option<T>, Error> {
         match self.get_response_hex(path).await {
             Ok(res) => Ok(Some(res)),
@@ -330,8 +334,10 @@ impl<S: Sleeper> AsyncClient<S> {
 
     /// Get a [`BlockHeader`] given a particular block hash.
     pub async fn get_header_by_hash(&self, block_hash: &BlockHash) -> Result<BlockHeader, Error> {
-        self.get_response_hex(&format!("/block/{block_hash}/header"))
-            .await
+        // FORTIS XBT: 80- or 164-byte header. The block's id is the hash asked for, not the
+        // returned Header's block_hash().
+        let hex = self.get_response_text(&format!("/block/{block_hash}/header")).await?;
+        crate::xbt::header_from_bytes(&Vec::from_hex(&hex)?)
     }
 
     /// Get the [`BlockStatus`] given a particular [`BlockHash`].
@@ -356,8 +362,14 @@ impl<S: Sleeper> AsyncClient<S> {
     /// Get a [`MerkleBlock`] inclusion proof for a [`Transaction`] with the
     /// given [`Txid`].
     pub async fn get_merkle_block(&self, tx_hash: &Txid) -> Result<Option<MerkleBlock>, Error> {
-        self.get_opt_response_hex(&format!("/tx/{tx_hash}/merkleblock-proof"))
-            .await
+        let hex = match self.get_response_text(&format!("/tx/{tx_hash}/merkleblock-proof")).await {
+            Ok(h) => h,
+            Err(Error::HttpResponse { status: 404, .. }) => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        // FORTIS XBT: the proof's header may be 164 bytes. The block's id comes from the
+        // transaction's status, not the returned header.
+        Ok(Some(crate::xbt::merkle_block_from_bytes(&Vec::from_hex(&hex)?)?))
     }
 
     /// Get the spending status of an output given a [`Txid`] and the output
